@@ -14,6 +14,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from n2k.j1939 import IndmarJ1939Simulator, describe_dtc  # noqa: E402
 from n2k.simulator import MoombaCrazSimulator  # noqa: E402
 from n2k.sniffer import JsonlLogger, PgnEntry, TelemetryAggregator, replay_jsonl  # noqa: E402
 from n2k.transports import SocketCanReader, TcpBridgeServer  # noqa: E402
@@ -55,32 +56,61 @@ def render_dashboard(
     et_f = et_c * 9.0 / 5.0 + 32.0 if et_c is not None else None
     op_kpa = snap.get("op")
     op_psi = op_kpa * 0.145038 if op_kpa is not None else None
+    fr_lph = snap.get("fr")
+    fr_gph = fr_lph * 0.264172 if fr_lph is not None else None
 
+    proto_title = "SAE J1939 (Indmar Raptor)" if agg.protocol == "j1939" else "NMEA 2000"
     shallow_tag = " [SHALLOW ALERT!]" if (d_ft is not None and d_ft < 5.0) else ""
     lines = [
-        f"=== 2019 Moomba Craz NMEA 2000 Watcher | {source_label} | {tcp_info} ===",
-        (
+        f"=== 2019 Moomba Craz {proto_title} Watcher | {source_label} | {tcp_info} ===",
+    ]
+    if agg.protocol == "j1939":
+        lines.append(
+            f"Engine: {_fmt_val(snap.get('rpm'), 'd', ' RPM')}"
+            f"  | Load: {_fmt_val(snap.get('eld'), 'd', '%')}"
+            f"  | Torque: {_fmt_val(snap.get('trq'), 'd', '%')}"
+            f"  | Throttle: {_fmt_val(snap.get('thr'), '.1f', '%')}"
+            f"  | Fuel Rate: {_fmt_val(fr_gph, '.1f', ' gph')} ({_fmt_val(fr_lph, '.1f', ' L/h')})"
+        )
+        lines.append(
+            f"Coolant: {_fmt_val(et_f, '.0f', '°F')} ({_fmt_val(et_c, '.1f', '°C')})"
+            f"  | Oil: {_fmt_val(op_psi, '.0f', ' psi')} ({_fmt_val(op_kpa, 'd', ' kPa')})"
+            f"  | Batt: {_fmt_val(snap.get('bv'), '.2f', ' V')}"
+            f"  | Hrs: {_fmt_val(snap.get('eh'), '.1f', 'h')}"
+        )
+        if agg.active_dtcs:
+            dtc_summary = " | ".join(
+                f"SPN {d['spn']} FMI {d['fmi']} ({describe_dtc(d['spn'], d['fmi'])})"
+                for d in agg.active_dtcs
+            )
+            lines.append(f"ACTIVE DTCs: {dtc_summary}")
+        else:
+            lines.append("ACTIVE DTCs: None (OK)")
+    else:
+        lines.append(
             f"Depth: {_fmt_val(d_ft, '.1f', ' ft')} ({_fmt_val(d_m, '.2f', ' m')}){shallow_tag}"
             f"  | Water: {_fmt_val(wt_f, '.1f', '°F')} ({_fmt_val(wt_c, '.1f', '°C')})"
             f"  | STW: {_fmt_val(stw_mph, '.1f', ' mph')}  | SOG: {_fmt_val(sog_mph, '.1f', ' mph')}"
-        ),
-        (
+        )
+        lines.append(
             f"Engine: {_fmt_val(snap.get('rpm'), 'd', ' RPM')}"
             f"  | Coolant: {_fmt_val(et_f, '.0f', '°F')} ({_fmt_val(et_c, '.1f', '°C')})"
             f"  | Oil: {_fmt_val(op_psi, '.0f', ' psi')} ({_fmt_val(op_kpa, 'd', ' kPa')})"
             f"  | Batt: {_fmt_val(snap.get('bv'), '.2f', ' V')}"
             f"  | Hrs: {_fmt_val(snap.get('eh'), '.1f', 'h')}"
-        ),
-        (
+        )
+        lines.append(
             f"Attitude: Heel {_fmt_val(snap.get('rol'), '+.1f', '°')}  Pitch {_fmt_val(snap.get('pit'), '+.1f', '°')}"
             f"  | Fuel: {_fmt_val(snap.get('fl'), '.1f', '%')}"
             f"  | Ballast P/S/C: {_fmt_val(snap.get('bp'), 'd', '%')}/{_fmt_val(snap.get('bs'), 'd', '%')}/{_fmt_val(snap.get('bc'), 'd', '%')}"
             f"  | Tabs P/S: {_fmt_val(snap.get('tp'), 'd', '%')}/{_fmt_val(snap.get('tsb'), 'd', '%')}"
-        ),
+        )
+
+    lines.extend([
         f"Bus: {snap['pgns']} unique PGNs | {snap['fps']} fps | Warnings: 0x{snap.get('engw', 0):04x}",
         "-" * 96,
         f"{'PGN':>6} {'SRC':>3} {'ST':>3} {'HZ':>5} {'CNT':>5}  {'DATA (* = changed byte)':<26}  NAME",
-    ]
+    ])
     entries = agg.tracker.sorted_entries(only_unknown=only_unknown, filter_pgns=filter_pgns)
     for e in entries[:18]:
         tag = "OK" if e.known else "UNK"
@@ -94,9 +124,10 @@ def render_dashboard(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="2019 Moomba Craz NMEA 2000 Bus Watcher & Simulator")
+    parser = argparse.ArgumentParser(description="2019 Moomba Craz NMEA 2000 & SAE J1939 Bus Watcher")
+    parser.add_argument("--protocol", choices=("n2k", "j1939"), default="n2k", help="CAN bus protocol (default: n2k)")
     parser.add_argument("--source", choices=("sim", "socketcan", "replay"), default="sim")
-    parser.add_argument("--scenario", choices=("cycle", "surf", "cruise", "shallow"), default="cycle")
+    parser.add_argument("--scenario", choices=("cycle", "surf", "cruise", "shallow", "fault"), default="cycle")
     parser.add_argument("--interface", default="can0", help="SocketCAN interface (default: can0)")
     parser.add_argument("--replay-file", help="Path to JSONL file captured with --log")
     parser.add_argument("--tcp-port", type=int, default=2000, help="TCP JSON bridge port (0 disables)")
@@ -117,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         filter_pgns = {int(tok.strip()) for tok in args.filter_pgn.split(",") if tok.strip()}
 
     sniff_mode = {"mode": "unknown" if args.only_unknown else "on"}
-    agg = TelemetryAggregator()
+    agg = TelemetryAggregator(protocol=args.protocol)
 
     def handle_cmd(cmd: str) -> None:
         if cmd == "sniff:on":
@@ -160,7 +191,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.source == "sim":
-            sim = MoombaCrazSimulator(scenario=args.scenario, start_time=start)
+            if args.protocol == "j1939":
+                sim: MoombaCrazSimulator | IndmarJ1939Simulator = IndmarJ1939Simulator(
+                    scenario=args.scenario, start_time=start
+                )
+            else:
+                n2k_scenario = "surf" if args.scenario == "fault" else args.scenario
+                sim = MoombaCrazSimulator(scenario=n2k_scenario, start_time=start)
             while True:
                 now = time.monotonic()
                 if args.duration > 0 and now - start >= args.duration:

@@ -42,17 +42,22 @@ flowchart LR
 | Directory | Purpose |
 | --- | --- |
 | [`docs/HARDWARE_COMPARISON.md`](docs/HARDWARE_COMPARISON.md) | ESP32 + SN65HVD230 vs. Raspberry Pi + SocketCAN comparison, boat wiring & safety checklist |
+| [`docs/J1939_REFERENCE.md`](docs/J1939_REFERENCE.md) | Dual-ESP32 setup & Indmar Raptor SAE J1939 PGN/SPN lookup (including O2/catalyst DTCs) |
 | [`docs/BLE_PROTOCOL.md`](docs/BLE_PROTOCOL.md) | Shared BLE GATT UUIDs, compact JSON schema (`v=1`), units, and TCP bench framing |
-| [`bus-watcher/`](bus-watcher/) | Zero-dependency Python 3.12 NMEA 2000 simulator, PGN decoder/sniffer, byte-diff reverse-engineering tool, JSONL recorder/replayer, Linux SocketCAN reader, and TCP bridge |
-| [`esp32-gateway/`](esp32-gateway/) | PlatformIO firmware for ESP32 + SN65HVD230 (`NMEA2000` + `NMEA2000_esp32_twai` + `NimBLE`), Listen-Only safe mode by default, plus `-DSIMULATE_BUS=1` bench mode |
-| [`android-auto-app/`](android-auto-app/) | Kotlin Android app with **Android Auto** (`androidx.car.app:app:1.7.0`) telemetry dashboard, engine detail, live PGN watcher, and dark marine phone companion UI |
+| [`bus-watcher/`](bus-watcher/) | Zero-dependency Python 3.12 NMEA 2000 & SAE J1939 simulator, PGN/DM1 decoder, sniffer, byte-diff tool, JSONL recorder/replayer, Linux SocketCAN reader, and TCP bridge |
+| [`esp32-gateway/`](esp32-gateway/) | PlatformIO firmware for ESP32 + SN65HVD230 (`MoombaN2K` helm node & `MoombaJ1939` Indmar engine node), Listen-Only safe mode by default, plus `-DSIMULATE_BUS=1` bench modes |
+| [`android-auto-app/`](android-auto-app/) | Kotlin Android app with **Android Auto** (`androidx.car.app:app:1.7.0`) telemetry dashboard, engine detail (with Indmar SPN/FMI DTC decoding), live PGN watcher, and dark marine phone companion UI |
 
 ## Quickstart (Simulated Bus — No Hardware Required)
 
-### 1. Run the Python NMEA 2000 Bus Watcher & Simulator
+### 1. Run the Python NMEA 2000 / SAE J1939 Bus Watcher & Simulator
 
 ```bash
+# NMEA 2000 helm bus simulator
 python3 bus-watcher/watcher.py --source sim --scenario cycle --tcp-port 2000
+
+# Indmar Raptor SAE J1939 engine simulator (with active Bank 2 catalyst + O2 DTCs)
+python3 bus-watcher/watcher.py --protocol j1939 --source sim --scenario fault --tcp-port 2000
 ```
 
 Try other modes:
@@ -66,6 +71,7 @@ python3 bus-watcher/watcher.py --source replay --replay-file cove.jsonl
 
 # Live Raspberry Pi SocketCAN bus (after bringing up can0 at 250 kbps)
 python3 bus-watcher/watcher.py --source socketcan --interface can0
+python3 bus-watcher/watcher.py --protocol j1939 --source socketcan --interface can0
 ```
 
 ### 2. Connect the Android Auto App to the Simulator
@@ -81,14 +87,16 @@ python3 bus-watcher/watcher.py --source socketcan --interface can0
    ```
 3. Open **Moomba N2K** on your phone, tap **TCP Simulator** (or **Built-in Demo** to test without a PC), and launch the app on Android Auto (or Google's Desktop Head Unit emulator).
 
-### 3. Build & Flash the ESP32 Gateway (When Hardware Arrives)
+### 3. Build & Flash the ESP32 Gateway Nodes (When Hardware Arrives)
 
 ```bash
-# Bench-test on a bare ESP32 dev board with simulated Moomba telemetry over BLE
+# Node 1: NMEA 2000 helm bus (bench simulator / real Listen-Only node)
 pio run -d esp32-gateway -e esp32dev-sim -t upload
-
-# Real boat firmware (Listen-Only safe mode by default)
 pio run -d esp32-gateway -e esp32dev -t upload
+
+# Node 2: Indmar Raptor SAE J1939 6-pin port (bench simulator / real Listen-Only node)
+pio run -d esp32-gateway -e esp32dev-j1939-sim -t upload
+pio run -d esp32-gateway -e esp32dev-j1939 -t upload
 ```
 
 ## Running Automated Tests

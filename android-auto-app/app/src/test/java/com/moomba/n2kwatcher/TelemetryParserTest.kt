@@ -83,4 +83,20 @@ class TelemetryParserTest {
         )
         assertFalse(deep.isShallowAlert)
     }
+
+    @Test
+    fun parseJ1939TelemetryWithDtc() {
+        val json = """{"v":1,"ts":123456,"bus":"j1939","rpm":3250,"et":75.0,"op":360,"bv":13.90,"eh":360.4,"fr":28.4,"eld":68,"trq":64,"thr":48.0,"spn":3051,"fmi":11,"engw":16,"pgns":9,"fps":18}"""
+        val snap = TelemetryParser.parseTelemetryJson(json)
+        assertNotNull(snap)
+        snap!!
+        assertEquals("j1939", snap.bus)
+        assertEquals(28.4, snap.fuelRateLph!!, 0.01)
+        assertEquals(68, snap.engineLoadPct)
+        assertEquals(64, snap.torquePct)
+        assertEquals(48.0, snap.throttlePct!!, 0.01)
+        assertEquals(3051, snap.dtcSpn)
+        assertEquals(11, snap.dtcFmi)
+        assertEquals(7.5, UnitConverter.lphToGph(28.4), 0.1)
+    }
 }

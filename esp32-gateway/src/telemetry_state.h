@@ -66,6 +66,25 @@ struct BoatTelemetry {
 
   bool hasEngWarn = false;
   uint16_t engWarn = 0;
+
+  // Optional SAE J1939 fields (used when BUS_PROTOCOL_J1939=1)
+  bool isJ1939 = false;
+
+  bool hasFuelRate = false;
+  double fuelRateLph = 0.0;
+
+  bool hasEngineLoad = false;
+  int engineLoadPct = 0;
+
+  bool hasTorque = false;
+  int torquePct = 0;
+
+  bool hasThrottle = false;
+  double throttlePct = 0.0;
+
+  bool hasActiveDtc = false;
+  uint32_t dtcSpn = 0;
+  uint8_t dtcFmi = 0;
 };
 
 struct PgnStats {
@@ -157,6 +176,7 @@ class TelemetryState {
     if (out == nullptr || outSize == 0) return 0;
     size_t pos = 0;
     append(out, outSize, pos, "{\"v\":1,\"ts\":%u", static_cast<unsigned>(uptimeMs));
+    if (telemetry.isJ1939)        append(out, outSize, pos, ",\"bus\":\"%s\"", "j1939");
     if (telemetry.hasDepth)       append(out, outSize, pos, ",\"d\":%.2f", telemetry.depthM);
     if (telemetry.hasDepthOffset) append(out, outSize, pos, ",\"do\":%.2f", telemetry.depthOffsetM);
     if (telemetry.hasStw)         append(out, outSize, pos, ",\"stw\":%.2f", telemetry.stwMps);
@@ -175,6 +195,15 @@ class TelemetryState {
     if (telemetry.hasBallastC)    append(out, outSize, pos, ",\"bc\":%d", telemetry.ballastC);
     if (telemetry.hasTabP)        append(out, outSize, pos, ",\"tp\":%d", telemetry.tabP);
     if (telemetry.hasTabS)        append(out, outSize, pos, ",\"tsb\":%d", telemetry.tabS);
+    if (telemetry.hasFuelRate)    append(out, outSize, pos, ",\"fr\":%.1f", telemetry.fuelRateLph);
+    if (telemetry.hasEngineLoad)  append(out, outSize, pos, ",\"eld\":%d", telemetry.engineLoadPct);
+    if (telemetry.hasTorque)      append(out, outSize, pos, ",\"trq\":%d", telemetry.torquePct);
+    if (telemetry.hasThrottle)    append(out, outSize, pos, ",\"thr\":%.1f", telemetry.throttlePct);
+    if (telemetry.hasActiveDtc) {
+      append(out, outSize, pos, ",\"spn\":%u,\"fmi\":%u",
+             static_cast<unsigned>(telemetry.dtcSpn),
+             static_cast<unsigned>(telemetry.dtcFmi));
+    }
     if (telemetry.hasEngWarn)     append(out, outSize, pos, ",\"engw\":%u", static_cast<unsigned>(telemetry.engWarn));
     append(out, outSize, pos, ",\"pgns\":%u,\"fps\":%u}",
            static_cast<unsigned>(uniquePgnCount_),

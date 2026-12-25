@@ -54,6 +54,13 @@ Always sent in **canonical SI / wire units**. The Android app converts values to
 | `bc` | % | Center ballast level (0–100) | `127505` (type `1`/`5`, inst `2`) |
 | `tp` | % | Port trim tab / surf plate (0–100) | `130576` |
 | `tsb` | % | Starboard trim tab / surf plate (0–100) | `130576` |
+| `bus` | string | Optional source bus tag (`"j1939"` on J1939 nodes; omitted on N2K) | Node config |
+| `fr` | L/h | Instantaneous fuel rate (J1939 `LFE1`) | `65266` |
+| `eld` | % | Engine percent load (J1939 `EEC2`) | `61443` |
+| `trq` | % | Actual engine percent torque (J1939 `EEC1`) | `61444` |
+| `thr` | % | Throttle / accelerator position (J1939 `EEC2`) | `61443` |
+| `spn` | int | First active DM1 fault SPN (e.g., `3051` Bank 2 Catalyst) | `65226` |
+| `fmi` | int | First active DM1 fault FMI (e.g., `11`) | `65226` |
 | `pgns` | int | Unique PGNs observed since boot/reset | Bus tracker |
 | `fps` | int | CAN frames per second | Bus tracker |
 

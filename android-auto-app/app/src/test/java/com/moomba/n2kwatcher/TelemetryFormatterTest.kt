@@ -88,4 +88,30 @@ class TelemetryFormatterTest {
         assertTrue(row.title.contains("[UNK]"))
         assertTrue(row.text.contains("Δ2"))
     }
+
+    @Test
+    fun j1939DashboardAndDtcFormatting() {
+        val jState = TelemetryUiState(
+            unitSystem = UnitSystem.IMPERIAL,
+            snapshot = sampleSnapshot.copy(
+                bus = "j1939",
+                fuelRateLph = 28.4,
+                engineLoadPct = 68,
+                torquePct = 64,
+                throttlePct = 48.0,
+                dtcSpn = 3051,
+                dtcFmi = 11,
+                engineWarnings = 0x10
+            )
+        )
+        val dash = TelemetryFormatter.dashboardRows(jState)
+        assertEquals(4, dash.size)
+        assertTrue(dash[2].title.contains("SPN 3051/11"))
+        assertTrue(dash[3].title.contains("7.5 gph"))
+
+        val eng = TelemetryFormatter.engineRows(jState)
+        assertEquals(4, eng.size)
+        assertTrue(eng[0].text.contains("SAE J1939"))
+        assertTrue(eng[3].text.contains("Bank 2 Catalyst Inactive"))
+    }
 }

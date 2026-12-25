@@ -53,9 +53,33 @@ data class TelemetrySnapshot(
     val tabPortPct: Int? = null,
     val tabStbdPct: Int? = null,
     val engineWarnings: Int = 0,
+    val bus: String = "n2k",
+    val fuelRateLph: Double? = null,
+    val engineLoadPct: Int? = null,
+    val torquePct: Int? = null,
+    val throttlePct: Double? = null,
+    val dtcSpn: Int? = null,
+    val dtcFmi: Int? = null,
     val pgnCount: Int = 0,
     val fps: Int = 0
 )
+
+object IndmarSpnLookup {
+    private val descriptions = mapOf(
+        1324 to "Cyl 2 Catalyst Misfire",
+        3050 to "Bank 1 Catalyst Inactive",
+        3051 to "Bank 2 Catalyst Inactive",
+        3256 to "Bank 1 O2 Sensor",
+        3266 to "Bank 2 Post-Cat O2",
+        4236 to "Bank 1 O2 Fuel Trim",
+        4238 to "Bank 2 O2 Fuel Trim"
+    )
+
+    fun describe(spn: Int, fmi: Int): String {
+        val label = descriptions[spn] ?: "SPN $spn"
+        return "$label (SPN $spn FMI $fmi)"
+    }
+}
 
 data class PgnRecord(
     val pgn: Int,
@@ -95,6 +119,7 @@ object UnitConverter {
     fun mpsToKnots(mps: Double): Double = mps * 1.94384
     fun celsiusToFahrenheit(c: Double): Double = c * 9.0 / 5.0 + 32.0
     fun kpaToPsi(kpa: Double): Double = kpa * 0.145038
+    fun lphToGph(lph: Double): Double = lph * 0.264172
 }
 
 sealed class ParsedMessage {
@@ -166,6 +191,13 @@ object TelemetryParser {
         tabPortPct = obj.optNullableInt("tp"),
         tabStbdPct = obj.optNullableInt("tsb"),
         engineWarnings = obj.optInt("engw", 0),
+        bus = obj.optString("bus", "n2k"),
+        fuelRateLph = obj.optNullableDouble("fr"),
+        engineLoadPct = obj.optNullableInt("eld"),
+        torquePct = obj.optNullableInt("trq"),
+        throttlePct = obj.optNullableDouble("thr"),
+        dtcSpn = obj.optNullableInt("spn"),
+        dtcFmi = obj.optNullableInt("fmi"),
         pgnCount = obj.optInt("pgns", 0),
         fps = obj.optInt("fps", 0)
     )

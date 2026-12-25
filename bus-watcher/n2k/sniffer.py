@@ -9,6 +9,11 @@ from pathlib import Path
 import time
 from typing import Any, Iterator
 
+from .j1939 import (
+    KNOWN_J1939_PGNS,
+    J1939BamReassembler,
+    decode_j1939_pgn,
+)
 from .protocol import (
     FAST_PACKET_PGNS,
     KNOWN_PGNS,
@@ -70,9 +75,13 @@ class PgnEntry:
 
 
 class PgnTracker:
-    """Tracks every (src, pgn) seen on the NMEA 2000 bus with rolling frame rate."""
+    """Tracks every (src, pgn) seen on the NMEA 2000 or SAE J1939 bus with rolling frame rate."""
 
-    def __init__(self) -> None:
+    def __init__(self, protocol: str = "n2k") -> None:
+        if protocol not in ("n2k", "j1939"):
+            raise ValueError(f"Unsupported protocol: {protocol}")
+        self.protocol = protocol
+        self._registry = KNOWN_J1939_PGNS if protocol == "j1939" else KNOWN_PGNS
         self.entries: dict[tuple[int, int], PgnEntry] = {}
         self._frame_times: deque[float] = deque(maxlen=500)
 
@@ -81,7 +90,7 @@ class PgnTracker:
         key = (src, pgn)
         entry = self.entries.get(key)
         if entry is None:
-            info = KNOWN_PGNS.get(pgn)
+            info = self._registry.get(pgn)
             known = info is not None
             name = info[0] if info else f"Unknown / Proprietary ({pgn})"
             entry = PgnEntry(pgn=pgn, src=src, known=known, name=name)
@@ -117,23 +126,44 @@ class PgnTracker:
 
 
 class TelemetryAggregator:
-    """Consumes raw CAN frames, reassembles Fast-Packets, tracks PGNs, and emits v1 JSON."""
+    """Consumes raw CAN frames (NMEA 2000 or J1939), tracks PGNs, and emits v1 JSON."""
 
-    def __init__(self, start_time: float | None = None) -> None:
+    def __init__(self, start_time: float | None = None, protocol: str = "n2k") -> None:
+        if protocol not in ("n2k", "j1939"):
+            raise ValueError(f"Unsupported protocol: {protocol}")
+        self.protocol = protocol
         self._start_time = time.monotonic() if start_time is None else start_time
         self.reassembler = FastPacketReassembler()
-        self.tracker = PgnTracker()
+        self.bam_reassembler = J1939BamReassembler()
+        self.tracker = PgnTracker(protocol=protocol)
         self.state: dict[str, Any] = {}
+        self.active_dtcs: list[dict[str, Any]] = []
 
     def reset(self) -> None:
         self.tracker.reset()
         self.state.clear()
+        self.active_dtcs.clear()
 
     def process_frame(self, frame: CanFrame) -> tuple[PgnEntry, dict[str, Any] | None] | None:
         """Process one CAN frame. Returns (PgnEntry, decoded_dict) when a message completes."""
         parsed = parse_can_id(frame.can_id)
         pgn = parsed.pgn
         src = parsed.src
+
+        if self.protocol == "j1939":
+            if pgn in (60416, 60160):
+                self.tracker.record(src, pgn, frame.data, frame.timestamp)
+                done = self.bam_reassembler.feed(src, pgn, frame.data, frame.timestamp)
+                if done is None:
+                    return None
+                pgn, payload = done
+            else:
+                payload = frame.data
+            entry = self.tracker.record(src, pgn, payload, frame.timestamp)
+            decoded = decode_j1939_pgn(pgn, payload)
+            if decoded is not None:
+                self._merge_j1939(pgn, decoded)
+            return entry, decoded
 
         if pgn in FAST_PACKET_PGNS:
             payload = self.reassembler.feed(src, pgn, frame.data, frame.timestamp)
@@ -145,10 +175,10 @@ class TelemetryAggregator:
         entry = self.tracker.record(src, pgn, payload, frame.timestamp)
         decoded = decode_pgn(pgn, payload)
         if decoded is not None:
-            self._merge(pgn, decoded)
+            self._merge_n2k(pgn, decoded)
         return entry, decoded
 
-    def _merge(self, pgn: int, decoded: dict[str, Any]) -> None:
+    def _merge_n2k(self, pgn: int, decoded: dict[str, Any]) -> None:
         if pgn == 128267:
             if decoded.get("depth_m") is not None:
                 self.state["d"] = decoded["depth_m"]
@@ -209,15 +239,58 @@ class TelemetryAggregator:
             if decoded.get("sog_mps") is not None:
                 self.state["sog"] = decoded["sog_mps"]
 
+    def _merge_j1939(self, pgn: int, decoded: dict[str, Any]) -> None:
+        if pgn == 61444:
+            if decoded.get("rpm") is not None:
+                self.state["rpm"] = int(round(decoded["rpm"]))
+            if decoded.get("torque_pct") is not None:
+                self.state["trq"] = int(decoded["torque_pct"])
+        elif pgn == 61443:
+            if decoded.get("engine_load_pct") is not None:
+                self.state["eld"] = int(decoded["engine_load_pct"])
+            if decoded.get("throttle_pct") is not None:
+                self.state["thr"] = round(float(decoded["throttle_pct"]), 1)
+        elif pgn == 65262:
+            if decoded.get("coolant_temp_c") is not None:
+                self.state["et"] = decoded["coolant_temp_c"]
+        elif pgn == 65263:
+            if decoded.get("oil_pressure_kpa") is not None:
+                self.state["op"] = int(round(decoded["oil_pressure_kpa"]))
+        elif pgn == 65266:
+            if decoded.get("fuel_rate_lph") is not None:
+                self.state["fr"] = decoded["fuel_rate_lph"]
+        elif pgn == 65271:
+            if decoded.get("battery_v") is not None:
+                self.state["bv"] = decoded["battery_v"]
+        elif pgn == 65253:
+            if decoded.get("engine_hours") is not None:
+                self.state["eh"] = decoded["engine_hours"]
+        elif pgn == 65265:
+            if decoded.get("sog_mps") is not None:
+                self.state["sog"] = decoded["sog_mps"]
+        elif pgn == 65226:  # DM1 active faults
+            self.state["engw"] = int(decoded.get("lamp_status", 0))
+            dtcs = decoded.get("dtcs", [])
+            self.active_dtcs = list(dtcs)
+            if dtcs:
+                self.state["spn"] = int(dtcs[0]["spn"])
+                self.state["fmi"] = int(dtcs[0]["fmi"])
+            else:
+                self.state.pop("spn", None)
+                self.state.pop("fmi", None)
+
     def build_snapshot(self, now: float | None = None) -> dict[str, Any]:
         """Build the compact BLE/TCP v1 telemetry snapshot dict (omits absent fields)."""
         t = time.monotonic() if now is None else now
         uptime_ms = max(0, int(round((t - self._start_time) * 1000)))
         snap: dict[str, Any] = {"v": 1, "ts": uptime_ms}
+        if self.protocol == "j1939":
+            snap["bus"] = "j1939"
         for key in (
             "d", "do", "stw", "sog", "wt", "rol", "pit",
             "rpm", "et", "op", "bv", "eh", "fl",
-            "bp", "bs", "bc", "tp", "tsb", "engw",
+            "bp", "bs", "bc", "tp", "tsb",
+            "fr", "eld", "trq", "thr", "spn", "fmi", "engw",
         ):
             if key in self.state and self.state[key] is not None:
                 snap[key] = self.state[key]
