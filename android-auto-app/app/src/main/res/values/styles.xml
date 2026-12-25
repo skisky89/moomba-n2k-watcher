@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MoombaN2K" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/marine_accent</item>
+        <item name="android:colorBackground">@color/marine_bg</item>
+        <item name="android:statusBarColor">@color/marine_bg</item>
+        <item name="android:navigationBarColor">@color/marine_bg</item>
+    </style>
+</resources>

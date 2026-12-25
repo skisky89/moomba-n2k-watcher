@@ -1,0 +1,9 @@
+# Optional dependencies for Raspberry Pi deployment
+# Core bus-watcher (simulator, decoder, sniffer, replay, TCP bridge, raw SocketCAN)
+# runs purely on Python 3.12 stdlib with zero pip dependencies.
+
+# Optional BLE GATT peripheral server (for Raspberry Pi -> Android Auto over BLE)
+bless>=0.2.6
+
+# Optional SocketCAN abstraction fallback
+python-can>=4.4.0

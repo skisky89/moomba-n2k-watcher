@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/marine_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Header -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2019 Moomba Craz · N2K Watcher"
+            android:textColor="@color/marine_text"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Status: Disconnected"
+            android:textColor="@color/marine_accent"
+            android:textSize="14sp" />
+
+        <!-- Source Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnBle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="BLE" />
+
+            <Button
+                android:id="@+id/btnTcp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="TCP Sim" />
+
+            <Button
+                android:id="@+id/btnDemo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Demo" />
+        </LinearLayout>
+
+        <!-- TCP Host/Port & Unit / Alarm Settings -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etTcpHost"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="2"
+                android:hint="127.0.0.1"
+                android:inputType="text"
+                android:text="127.0.0.1"
+                android:textColor="@color/marine_text"
+                android:textColorHint="@color/marine_muted" />
+
+            <EditText
+                android:id="@+id/etTcpPort"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:hint="2000"
+                android:inputType="number"
+                android:text="2000"
+                android:textColor="@color/marine_text"
+                android:textColorHint="@color/marine_muted" />
+
+            <Button
+                android:id="@+id/btnUnits"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Imperial" />
+        </LinearLayout>
+
+        <!-- Telemetry Summary Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@color/marine_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:id="@+id/tvAlert"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/marine_alert"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvDepthTemp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Depth: -- | Water: --"
+                android:textColor="@color/marine_text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvSpeed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="STW: -- | SOG: --"
+                android:textColor="@color/marine_text"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/tvEngine"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="RPM: -- | Temp: -- | Oil: -- | Volt: --"
+                android:textColor="@color/marine_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvSurf"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Heel: -- | Pitch: -- | Fuel: -- | Ballast: --"
+                android:textColor="@color/marine_muted"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvTabsAndBus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Tabs P/S: -- | Bus: 0 PGNs · 0 fps"
+                android:textColor="@color/marine_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Shallow Depth Alarm Control -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvAlarmLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Shallow Alarm: 5.0 ft"
+                android:textColor="@color/marine_text"
+                android:textSize="14sp" />
+
+            <SeekBar
+                android:id="@+id/seekAlarm"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="15"
+                android:progress="5" />
+        </LinearLayout>
+
+        <!-- PGN Sniffer Section -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="PGN Bus Sniffer"
+                android:textColor="@color/marine_text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <CheckBox
+                android:id="@+id/cbUnknownOnly"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Unknown only"
+                android:textColor="@color/marine_muted" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvPgnLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@color/marine_card"
+            android:fontFamily="monospace"
+            android:minHeight="160dp"
+            android:padding="10dp"
+            android:text="Waiting for PGN frames..."
+            android:textColor="@color/marine_text"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

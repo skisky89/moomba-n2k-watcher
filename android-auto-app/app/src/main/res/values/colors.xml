@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="marine_bg">#071321</color>
+    <color name="marine_card">#0F2238</color>
+    <color name="marine_accent">#00C4CC</color>
+    <color name="marine_text">#F1F5F9</color>
+    <color name="marine_muted">#94A3B8</color>
+    <color name="marine_warn">#F59E0B</color>
+    <color name="marine_alert">#EF4444</color>
+    <color name="marine_ok">#22C55E</color>
+</resources>

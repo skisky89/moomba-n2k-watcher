@@ -1,0 +1,28 @@
+# Byte-compiled / Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+*.jsonl
+
+# PlatformIO / ESP32
+esp32-gateway/.pio/
+esp32-gateway/.vscode/
+
+# Android / Gradle
+android-auto-app/local.properties
+android-auto-app/.gradle/
+android-auto-app/build/
+android-auto-app/app/build/
+android-auto-app/.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
